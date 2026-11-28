@@ -20,13 +20,15 @@ if (/\.github\.io$/.test(location.hostname)) location.replace('https://shinkasok
   --r1:#ffd9d9; --r1t:#c40000; --r2:#fff1c2; --r2t:#8a6200; --r3:#d8f3dc; --r3t:#1b7a34;
   --ac-head:#1e3a5f; --ac-headt:#ffffff; --ac-headline:#2c4b73;
   --ac1:#f4c2c6; --ac2:#f1e2a3; --ac3:#c6e6cc; --ac-dt:#4a4f5c; --track:#e9edf3;
+  --plus:#c8102e; --plus-on:#a3001b; --hot:#d1142c;   /* 赤字（差+1.0以上・1位など） */
 }
 @media (prefers-color-scheme: dark){
   :root{ --bg:#14171d; --panel:#1d222b; --text:#e8ebf1; --muted:#9aa3b5; --line:#2e3542;
     --accent:#5b93ff; --accent-soft:#22304d; --off:#4a5160;
     --r1:#5a1f24; --r1t:#ff8f8f; --r2:#4d4119; --r2t:#ffd666; --r3:#1d4429; --r3t:#7ee29a;
     --ac-head:#1e3450; --ac-headt:#e8edf5; --ac-headline:#2a4466;
-    --ac1:#8a2a35; --ac2:#7a6814; --ac3:#2d5c34; --ac-dt:#d9dde5; --track:#141922; }
+    --ac1:#8a2a35; --ac2:#7a6814; --ac3:#2d5c34; --ac-dt:#d9dde5; --track:#141922;
+    --plus:#ff4d4f; --plus-on:#ffb3b5; --hot:#ff5a6a; }
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);
@@ -43,7 +45,7 @@ h2{font-size:13px;color:var(--muted);margin:0 0 10px;font-weight:600;letter-spac
   border-radius:8px;padding:8px 4px;cursor:pointer;line-height:1.2}
 .venues button small{display:block;font-size:11px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
 .venues button.closed{color:var(--off)}
-.venues button small.soon{color:#ff4d5e;font-weight:700}
+.venues button small.soon{color:var(--hot);font-weight:700}
 .venues button.sel small.soon{color:#ffe3e6;background:#d92d43;border-radius:4px;padding:0 4px;width:fit-content;margin:2px auto 0}
 .venues button.closed small{color:var(--off)}
 .venues button.sel,.races button.sel{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -87,6 +89,7 @@ a{color:var(--accent)}
 .edit-tg{margin-left:auto}
 .legend span.la1::before{background:var(--ac1)} .legend span.la2::before{background:var(--ac2)}
 .legend span.la3::before{background:var(--ac3)}
+.legend .lplus{color:var(--plus)}
 .legend .la1::before,.legend .la2::before,.legend .la3::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-2px}
 .sub-bar .unit{font-size:12px;color:var(--muted)}
 /* 丸い艇番 */
@@ -104,15 +107,15 @@ table.accel td.cb{white-space:nowrap}
 table.accel .crs{display:inline-block;width:12px;color:var(--muted);font-size:12px;margin-right:4px;font-family:ui-monospace,Consolas,monospace}
 td.av .v{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:17px;font-weight:700;line-height:1.15}
 td.av .d{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--muted)}
-td.av .d.plus{color:#ff4d4f;font-weight:700}
+td.av .d.plus{color:var(--plus);font-weight:700}
 td.ac1{background:var(--ac1)} td.ac2{background:var(--ac2)} td.ac3{background:var(--ac3)}
 td.num.ac1 .rk,td.num.ac2 .rk,td.num.ac3 .rk{color:var(--ac-dt)}
 td.ac1 .d,td.ac2 .d,td.ac3 .d{color:var(--ac-dt)}
-td.ac1 .d.plus,td.ac2 .d.plus,td.ac3 .d.plus{color:#ffb3b5}
+td.ac1 .d.plus,td.ac2 .d.plus,td.ac3 .d.plus{color:var(--plus-on)}
 .power-panel h4{margin:4px 0 10px;font-size:15px}
 .prow{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .prk{width:32px;text-align:right;font-weight:700;font-size:13px}
-.prk.top{color:#ff5a6a}
+.prk.top{color:var(--hot)}
 .track{position:relative;flex:1;height:32px;background:var(--track);border-radius:6px;overflow:hidden}
 .track .avg{position:absolute;left:50%;top:4px;bottom:4px;border-left:1px dashed var(--muted);opacity:.7}
 .track .bar{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:linear-gradient(90deg,#1f3d66,#4d8fe0)}
@@ -597,7 +600,7 @@ function drawAccel(){
     t += '</tr>';
   }
   t += '</tbody></table></div>';
-  t += '<div class="legend"><span class="la1">1位</span><span class="la2">2位</span><span class="la3">3位</span><span>赤字の差：+1.0以上</span></div>';
+  t += '<div class="legend"><span class="la1">1位</span><span class="la2">2位</span><span class="la3">3位</span><span>赤字の差：<b class="lplus">+1.0以上</b></span></div>';
   // 右：エンジンパワー
   const pct = p => Math.max(2, Math.min(100, 50 + 2.5 * (p - 70)));
   let p = '<div class="power-panel"><h4>エンジンパワー</h4>';
