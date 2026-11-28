@@ -543,6 +543,27 @@ def get_schedule(day):
     return out
 
 
+def get_cancellations(day):
+    """boatrace.jp のレース一覧から中止情報を取る。
+    戻り値 {jcd: {"text": "中止" / "中止順延" / "7R以降中止", "from": 中止になる最初のレース番号}}"""
+    out = {}
+    try:
+        idx = fetch(f"https://www.boatrace.jp/owpc/pc/race/index?hd={day}", ttl=60)
+    except Exception:  # noqa: BLE001
+        return out
+    for tb in re.findall(r"<tbody>(.*?)</tbody>", idx, re.S):
+        m = re.search(r"text_place1_(\d+)\.png", tb)
+        st = re.search(r'class="[^"]*is-attentionColor1[^"]*">(.*?)</td>', tb, re.S)
+        if not m or not st:
+            continue
+        text = _norm(re.sub(r"<[^>]+>", "", st.group(1)))
+        if "中止" not in text and "打切" not in text:
+            continue
+        f = re.search(r"(\d+)R以降", text)
+        out[int(m.group(1))] = {"text": text, "from": int(f.group(1)) if f else 1}
+    return out
+
+
 def get_schedule_official(day):
     """Open API が未更新のとき、boatrace.jp のレース一覧から開催場と締切予定時刻を取る。"""
     base = "https://www.boatrace.jp/owpc/pc/race"

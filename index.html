@@ -48,6 +48,10 @@ h2{font-size:13px;color:var(--muted);margin:0 0 10px;font-weight:600;letter-spac
 .venues button small.soon{color:var(--hot);font-weight:700}
 .venues button.sel small.soon{color:#ffe3e6;background:#d92d43;border-radius:4px;padding:0 4px;width:fit-content;margin:2px auto 0}
 .venues button.closed small{color:var(--off)}
+.venues button.stopped{color:var(--off)}
+.venues button.stopped small{color:var(--off);font-weight:700}
+.races button.stopped{color:var(--off)}
+.races button.stopped small{color:var(--off);font-weight:700}
 .venues button.sel,.races button.sel{background:var(--accent);border-color:var(--accent);color:#fff}
 .venues button.sel small,.races button.sel small{color:#ffffffcc}
 .venues button:hover:not(.sel),.races button:hover:not(.sel){background:var(--accent-soft)}
@@ -207,7 +211,10 @@ const store = {
   get(k){ try{ return localStorage.getItem(k) }catch(e){ return null } },
   set(k,v){ try{ localStorage.setItem(k,v) }catch(e){} }
 };
-let VENUES = [], cur = {jcd:null, rno:null}, timer = null, reqId = 0, DAY = '';
+let VENUES = [], cur = {jcd:null, rno:null}, timer = null, reqId = 0, DAY = '', SCHED_KNOWN = false;
+
+// 中止になる最初のレース番号（中止がなければ 99）
+const stopFrom = v => (v && v.stop && v.stop.from) || 99;
 
 // 6艇分のタイムがそろったレースはブラウザに保存し、次からはすぐ表示する（「更新」で取り直し）
 const raceCache = {
@@ -252,7 +259,7 @@ function showDate(j){
 async function loadVenues(){
   const j = await fetchVenues();
   VENUES = j.venues;
-  DAY = j.day; raceCache.prune();
+  DAY = j.day; SCHED_KNOWN = !!j.schedule_known; raceCache.prune();
   showDate(j);
   const box = $('#venues'); box.innerHTML = '';
   for (const v of VENUES){
@@ -266,9 +273,39 @@ async function loadVenues(){
   updateNextRaces();
   clearInterval(window.__nextTimer);
   window.__nextTimer = setInterval(updateNextRaces, 30000);   // 締切が過ぎたら次のレースへ
+  clearInterval(window.__venueTimer);
+  if (!STATIC) window.__venueTimer = setInterval(refreshVenueInfo, 180000);   // 中止情報などを3分ごとに取り直す
   const last = +store.get('jcd');
   const def = VENUES.find(v => v.jcd === last && v.open) || VENUES.find(v => v.open && v.original);
   if (def) selectVenue(def.jcd, true);
+}
+
+// 開催・中止情報を取り直してボタンに反映（表示中のレースはそのまま）
+async function refreshVenueInfo(){
+  try{
+    const r = await fetch('/api/venues', {cache:'no-store'});
+    if (!r.ok) return;
+    const j = await r.json();
+    if (j.day !== DAY) return location.reload();          // 日付が変わったら読み直す
+    for (const nv of j.venues){
+      const v = VENUES.find(x => x.jcd === nv.jcd);
+      if (!v) continue;
+      const before = JSON.stringify(v.stop || null);
+      Object.assign(v, {open: nv.open, races: nv.races, stop: nv.stop, title: nv.title});
+      // 表示中のレース場で中止が出たら、レースのボタンも描き直す
+      if (v.jcd === cur.jcd && before !== JSON.stringify(v.stop || null)) redrawRaceButtons(v);
+    }
+    updateNextRaces();
+  }catch(e){}
+}
+
+function redrawRaceButtons(v){
+  document.querySelectorAll('#races button').forEach(b => {
+    const r = +b.dataset.rno, info = v.races[r], stopped = r >= stopFrom(v);
+    b.classList.toggle('stopped', stopped);
+    b.title = stopped ? v.stop.text : '';
+    b.querySelector('small').innerHTML = stopped ? '中止' : info && info.closed_at ? info.closed_at : '&nbsp;';
+  });
 }
 
 // 日本時間の現在時刻（分）
@@ -280,7 +317,7 @@ function nowJstMinutes(){
 // 締切前で一番近いレース（なければ null）
 function nextRace(v){
   const hm = nowJstMinutes();
-  const ks = Object.keys(v.races || {}).map(Number).sort((a,b)=>a-b);
+  const ks = Object.keys(v.races || {}).map(Number).filter(k => k < stopFrom(v)).sort((a,b)=>a-b);
   for (const k of ks){
     const t = v.races[k].closed_at; if (!t) continue;
     const [h,m] = t.split(':').map(Number);
@@ -296,6 +333,11 @@ function updateNextRaces(){
     const el = b.querySelector('small.next'); if (!v || !el) return;
     if (!v.open){ el.innerHTML = '&nbsp;'; return; }
     const n = nextRace(v);
+    // 残りのレースがすべて中止なら「中止」（灰色）
+    const stopped = !!v.stop && !n;
+    b.classList.toggle('stopped', stopped);
+    if (stopped){ el.textContent = '中止'; el.classList.remove('soon'); b.title = v.stop.text; return; }
+    b.title = v.stop ? v.stop.text : '';
     el.textContent = n ? `${n.rno}R ${n.closed_at}` : (Object.keys(v.races||{}).length ? '本日終了' : '');
     el.classList.toggle('soon', !!n && n.left <= 10);   // 締切10分前から赤字
     if (!el.textContent) el.innerHTML = '&nbsp;';
@@ -314,7 +356,9 @@ function selectVenue(jcd, initial){
   for (let r = 1; r <= 12; r++){
     const info = v.races[r];
     const b = document.createElement('button');
-    b.innerHTML = `${r}R<small>${info && info.closed_at ? info.closed_at : '&nbsp;'}</small>`;
+    const stopped = r >= stopFrom(v);
+    b.innerHTML = `${r}R<small>${stopped ? '中止' : info && info.closed_at ? info.closed_at : '&nbsp;'}</small>`;
+    if (stopped){ b.classList.add('stopped'); b.title = v.stop.text; }
     b.dataset.rno = r; b.onclick = () => selectRace(r);
     box.appendChild(b);
   }
@@ -324,8 +368,9 @@ function selectVenue(jcd, initial){
   const hm = now.getHours()*60 + now.getMinutes();
   const ks = Object.keys(v.races).map(Number).sort((a,b)=>a-b);
   if (ks.length){
-    const next = ks.find(k => { const t = v.races[k].closed_at; if(!t) return false; const [h,m]=t.split(':').map(Number); return h*60+m >= hm; });
-    rno = next || ks[ks.length-1];
+    const next = ks.find(k => { if (k >= stopFrom(v)) return false; const t = v.races[k].closed_at; if(!t) return false; const [h,m]=t.split(':').map(Number); return h*60+m >= hm; });
+    const held = ks.filter(k => k < stopFrom(v));   // 中止になっていないレース
+    rno = next || held[held.length-1] || ks[ks.length-1];
   }
   selectRace(rno);
 }

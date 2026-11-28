@@ -161,6 +161,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/venues":
                 day = today()
                 sched = scraper.get_schedule(day)
+                stops = scraper.get_cancellations(day)
                 venues = []
                 for jcd, v in scraper.VENUES.items():
                     s = sched.get(jcd)
@@ -170,6 +171,7 @@ class Handler(BaseHTTPRequestHandler):
                         "open": s is not None,
                         "title": s["title"] if s else "",
                         "races": s["races"] if s else {},
+                        "stop": stops.get(jcd),   # 中止情報（なければ None）
                     })
                 return self._send(200, {"day": day, "schedule_known": bool(sched), "venues": venues})
             if u.path == "/api/prefetch":
