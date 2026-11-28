@@ -71,6 +71,7 @@ td.name{text-align:left;white-space:nowrap}
 td.name small{color:var(--muted);font-size:11px;margin-left:6px}
 td.num{font-variant-numeric:tabular-nums;font-size:17px;font-weight:600;position:relative}
 td.num .rk{font-size:10px;color:var(--muted);margin-left:3px;font-weight:400}
+td.num .rk.ph{visibility:hidden}
 td.rank1{background:var(--r1);color:var(--r1t)}
 td.rank2{background:var(--r2);color:var(--r2t)}
 td.na{color:var(--off);font-weight:400}
@@ -109,6 +110,7 @@ td.av .v{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:1
 td.av .d{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--muted)}
 td.av .d.plus{color:var(--plus);font-weight:700}
 table.times tfoot td{border-top:2px solid var(--line);background:var(--accent-soft);font-weight:700}
+table.times tfoot td.num{font-weight:600}   /* 上の行と同じ太さにして桁をそろえる */
 table.times td.avg-label{text-align:center;color:var(--muted);font-size:13px}
 td.ac1{background:var(--ac1)} td.ac2{background:var(--ac2)} td.ac3{background:var(--ac3)}
 td.num.ac1 .rk,td.num.ac2 .rk,td.num.ac3 .rk{color:var(--ac-dt)}
@@ -492,7 +494,7 @@ function drawAll(){
     h += '</tr>';
   }
   h += '</tbody><tfoot><tr class="avg-row"><td colspan="3" class="avg-label">平均</td>';
-  for (const c of cols) h += `<td class="num avg" data-avg="${c.key}">${avgOf(j.boats, c.key)}</td>`;
+  for (const c of cols) h += `<td class="num avg" data-avg="${c.key}">${avgCell(j.boats, c.key)}</td>`;
   h += '</tr></tfoot></table></div>';
   h += `<div class="legend">${editMode ? '' : '<span class="la1">1位（最速）</span><span class="la2">2位</span><span class="la3">3位</span><span>右下の小さな数字は順位</span>'}<span>行を上下にドラッグすると進入コースを変更できます</span></div>`;
   h += `<div class="sub-bar"><h3>新加速タイム</h3><span class="unit">km/h</span></div><div id="accel"></div>`;
@@ -518,8 +520,13 @@ function avgOf(boats, key){
   const vs = boats.map(b => parseFloat(b[key])).filter(x => !isNaN(x));
   return vs.length ? (Math.round(vs.reduce((a,b)=>a+b,0) / vs.length * 100 + 1e-6) / 100).toFixed(2) : '-';   // 6.595 → 6.60
 }
+// 上の行は数字の右に順位（小さな数字）があるので、同じ幅の見えない順位を付けて位置をそろえる
+function avgCell(boats, key){
+  const v = avgOf(boats, key);
+  return editMode || v === '-' ? v : `${v}<span class="rk ph" aria-hidden="true">6</span>`;
+}
 function updateAvgRow(){
-  document.querySelectorAll('td.avg[data-avg]').forEach(td => { td.textContent = avgOf(curRes.boats, td.dataset.avg); });
+  document.querySelectorAll('td.avg[data-avg]').forEach(td => { td.innerHTML = avgCell(curRes.boats, td.dataset.avg); });
 }
 
 // 行を上下にドラッグして進入コースを変更（上から 1〜6 コース）
